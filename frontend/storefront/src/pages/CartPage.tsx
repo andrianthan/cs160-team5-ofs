@@ -212,7 +212,7 @@ export default function CartPage() {
                                 className="text-sm bg-red-50 text-red-700 border border-red-200 rounded-xl px-3 py-2.5"
                                 role="alert"
                             >
-                                Order exceeds 200 lb — remove items before checkout. (BR-3)
+                                Order exceeds 200 lb — remove items before checkout.
                             </div>
                         )}
 

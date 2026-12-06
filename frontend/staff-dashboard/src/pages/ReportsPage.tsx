@@ -30,7 +30,11 @@ export default function ReportsPage() {
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
 
+    // Checked here too so a backwards range never reaches the server (and never leaves old numbers up).
+    const rangeError = from && to && from > to ? "'From' must be on or before 'To'." : null;
+
     useEffect(() => {
+        if (rangeError) return;
         let cancelled = false;
         const timer = window.setTimeout(async () => {
             setLoading(true);
@@ -38,56 +42,73 @@ export default function ReportsPage() {
             if (cancelled) return;
             const failed = [s, i, d].find((r) => !r.ok);
             setError(failed && !failed.ok ? failed.data.message : null);
-            if (s.ok) setSales(s.data);
-            if (i.ok) setInventory(i.data);
-            if (d.ok) setDelivery(d.data);
+            // A failed request clears its section: keeping the previous result made it look like the
+            // date filter was ignored (the old, unfiltered figures stayed on screen).
+            setSales(s.ok ? s.data : null);
+            setInventory(i.ok ? i.data : null);
+            setDelivery(d.ok ? d.data : null);
             setLoading(false);
         }, 0);
         return () => {
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [from, to]);
+    }, [from, to, rangeError]);
 
     const input = "border border-brand-200 rounded-full px-3 py-1.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none";
+    const filtered = Boolean(from || to);
+    const shownError = rangeError ?? error;
+    // With a backwards range, hide the figures rather than leave the last period's on screen.
+    const salesShown = rangeError ? null : sales;
+    const deliveryShown = rangeError ? null : delivery;
+    const busy = loading && !rangeError;
 
     return (
         <main className="max-w-5xl mx-auto px-4 py-6 space-y-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="font-display text-2xl font-bold">Reports</h1>
-                <div className="flex items-center gap-2 text-sm">
-                    <label>From <input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-                    <label>To <input type="date" className={input} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <label>From <input type="date" className={input} value={from} max={to || undefined}
+                        onChange={(e) => setFrom(e.target.value)} /></label>
+                    <label>To <input type="date" className={input} value={to} min={from || undefined}
+                        onChange={(e) => setTo(e.target.value)} /></label>
+                    {filtered && (
+                        <button type="button" className="text-brand-700 underline" onClick={() => { setFrom(""); setTo(""); }}>
+                            Last 30 days
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {error && <p role="alert" className="text-red-700">{error}</p>}
-            {loading && !sales && <p>Loading…</p>}
+            {shownError && <p role="alert" className="text-red-700">{shownError}</p>}
+            {busy && <p aria-live="polite" className="text-sm text-gray-500">Loading…</p>}
 
-            {sales && (
-                <section>
+            {salesShown && (
+                <section className={busy ? "opacity-50" : undefined}>
                     <h2 className="font-semibold mb-1">Sales</h2>
-                    <p className="text-xs text-gray-500 mb-3">{sales.from} to {sales.to}, cancelled orders excluded</p>
+                    <p className="text-sm font-medium text-gray-700 mb-3">
+                        {filtered ? "Showing" : "Showing the last 30 days:"} {salesShown.from} to {salesShown.to}, cancelled orders excluded
+                    </p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                        <Stat label="Orders" value={sales.orderCount} />
-                        <Stat label="Revenue" value={money.format(sales.revenue)} />
-                        <Stat label="Delivery fees" value={money.format(sales.deliveryFees)} />
-                        <Stat label="Avg order" value={money.format(sales.averageOrderValue)} />
+                        <Stat label="Orders" value={salesShown.orderCount} />
+                        <Stat label="Revenue" value={money.format(salesShown.revenue)} />
+                        <Stat label="Delivery fees" value={money.format(salesShown.deliveryFees)} />
+                        <Stat label="Avg order" value={money.format(salesShown.averageOrderValue)} />
                     </div>
                     <div className="grid sm:grid-cols-2 gap-6">
                         <table className="w-full text-sm">
                             <thead><tr className="text-left border-b"><th>Day</th><th>Orders</th><th className="text-right">Revenue</th></tr></thead>
                             <tbody>
-                                {sales.byDay.map((d) => (
+                                {salesShown.byDay.map((d) => (
                                     <tr key={d.date}><td>{d.date}</td><td>{d.orders}</td><td className="text-right">{money.format(d.revenue)}</td></tr>
                                 ))}
-                                {sales.byDay.length === 0 && <tr><td colSpan={3} className="text-gray-500 py-2">No orders in this period.</td></tr>}
+                                {salesShown.byDay.length === 0 && <tr><td colSpan={3} className="text-gray-500 py-2">No orders in this period.</td></tr>}
                             </tbody>
                         </table>
                         <table className="w-full text-sm">
                             <thead><tr className="text-left border-b"><th>Product demand</th><th>Units</th><th className="text-right">Revenue</th></tr></thead>
                             <tbody>
-                                {sales.productDemand.map((p) => (
+                                {salesShown.productDemand.map((p) => (
                                     <tr key={p.productId}><td>{p.name}</td><td>{p.units}</td><td className="text-right">{money.format(p.revenue)}</td></tr>
                                 ))}
                             </tbody>
@@ -98,7 +119,8 @@ export default function ReportsPage() {
 
             {inventory && (
                 <section>
-                    <h2 className="font-semibold mb-3">Inventory</h2>
+                    <h2 className="font-semibold mb-1">Inventory</h2>
+                    <p className="text-xs text-gray-500 mb-3">Current stock right now; the dates above don't apply to this section.</p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                         <Stat label="Products" value={inventory.totalProducts} />
                         <Stat label="Units in stock" value={inventory.totalUnits} />
@@ -119,20 +141,21 @@ export default function ReportsPage() {
                 </section>
             )}
 
-            {delivery && (
-                <section>
-                    <h2 className="font-semibold mb-3">Delivery performance</h2>
+            {deliveryShown && (
+                <section className={busy ? "opacity-50" : undefined}>
+                    <h2 className="font-semibold mb-1">Delivery performance</h2>
+                    <p className="text-xs text-gray-500 mb-3">{deliveryShown.from} to {deliveryShown.to}</p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <Stat label="Delivered" value={delivery.delivered} />
-                        <Stat label="Delivery failed" value={delivery.failed} />
-                        <Stat label="Success rate" value={pct(delivery.deliverySuccessRate)} />
-                        <Stat label="On-time rate" value={pct(delivery.onTimeRate)} />
+                        <Stat label="Delivered" value={deliveryShown.delivered} />
+                        <Stat label="Delivery failed" value={deliveryShown.failed} />
+                        <Stat label="Success rate" value={pct(deliveryShown.deliverySuccessRate)} />
+                        <Stat label="On-time rate" value={pct(deliveryShown.onTimeRate)} />
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-                        <Stat label="Avg delivery time" value={delivery.avgDeliveryMinutes === null ? "—" : `${delivery.avgDeliveryMinutes.toFixed(1)} min`} />
-                        <Stat label="Trips dispatched" value={delivery.tripUtilization?.trips ?? "—"} />
-                        <Stat label="Avg orders / trip" value={delivery.tripUtilization ? delivery.tripUtilization.avgOrdersPerTrip.toFixed(1) : "—"} />
-                        <Stat label="Robot load (orders · weight)" value={delivery.tripUtilization ? `${pct(delivery.tripUtilization.avgOrderFill)} · ${pct(delivery.tripUtilization.avgWeightFill)}` : "—"} />
+                        <Stat label="Avg delivery time" value={deliveryShown.avgDeliveryMinutes === null ? "—" : `${deliveryShown.avgDeliveryMinutes.toFixed(1)} min`} />
+                        <Stat label="Trips dispatched" value={deliveryShown.tripUtilization?.trips ?? "—"} />
+                        <Stat label="Avg orders / trip" value={deliveryShown.tripUtilization ? deliveryShown.tripUtilization.avgOrdersPerTrip.toFixed(1) : "—"} />
+                        <Stat label="Robot load (orders · weight)" value={deliveryShown.tripUtilization ? `${pct(deliveryShown.tripUtilization.avgOrderFill)} · ${pct(deliveryShown.tripUtilization.avgWeightFill)}` : "—"} />
                     </div>
                     <p className="text-xs text-gray-500 mt-2">On-time = arrived by the ETA set at dispatch. Robot load = average share of the 10-order and 200 lb limits.</p>
                 </section>

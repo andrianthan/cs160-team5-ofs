@@ -157,7 +157,62 @@ def test_overweight_flag_via_api(client):
     sign_in(client)
     p = add(price="1.00", weight="100.00")
     assert put(client, p, 2).get_json()["overweight"] is False
-    assert put(client, p, 3).get_json()["overweight"] is True
+    p.weight_lb = Decimal("150.00")  # a manager edits the weight after it was carted
+    db.session.commit()
+    assert client.get("/api/cart").get_json()["overweight"] is True
+
+
+# ============ BR-3 at add time (Team 3, Part IV Issue #1) ============
+
+def test_add_over_limit_rejected(client):
+    sign_in(client)
+    water = add(name="Water", price="5.00", weight="26.00")
+    assert put(client, water, 7).status_code == 200  # 182 lb
+    r = put(client, water, 8)  # 208 lb
+    assert r.status_code == 409
+    body = r.get_json()
+    assert body["error"] == "overweight"
+    assert body["message"] == "That would bring your order to 208 lb. Orders can weigh at most 200 lb."
+    assert "BR-" not in body["message"]
+    assert client.get("/api/cart").get_json()["lines"][0]["quantity"] == 7  # unchanged
+
+
+def test_add_counts_other_lines(client):
+    sign_in(client)
+    water = add(name="Water", price="5.00", weight="26.00")
+    eggs = add(name="Eggs", weight="1.60")
+    put(client, water, 7)  # 182 lb
+    assert put(client, eggs, 11).status_code == 200  # 199.6 lb
+    r = put(client, eggs, 12)  # 201.2 lb
+    assert r.status_code == 409 and "201.2 lb" in r.get_json()["message"]
+
+
+def test_exactly_200_allowed(client):
+    sign_in(client)
+    p = add(price="1.00", weight="100.00")
+    body = put(client, p, 2).get_json()
+    assert body["orderWeightLb"] == 200 and body["overweight"] is False
+
+
+def test_inactive_lines_do_not_count(client):
+    sign_in(client)
+    old = add(name="Old", weight="150.00")
+    new = add(name="New", weight="100.00")
+    put(client, old, 1)
+    old.active = False
+    db.session.commit()
+    assert put(client, new, 2).status_code == 200  # the inactive line is not part of the order
+
+
+def test_reducing_an_overweight_cart_allowed(client):
+    sign_in(client)
+    p = add(price="1.00", weight="60.00")
+    put(client, p, 3)  # 180 lb
+    p.weight_lb = Decimal("100.00")  # now 300 lb
+    db.session.commit()
+    assert put(client, p, 3).status_code == 200  # unchanged quantity is not an increase
+    body = put(client, p, 2).get_json()  # still lowering, still fixable
+    assert body["orderWeightLb"] == 200 and body["overweight"] is False
 
 
 # ============ validate_cart_for_checkout ============
@@ -171,10 +226,11 @@ def test_checkout_validation(client, app):
     put(client, p, 2)
     assert validate_cart_for_checkout(user)[1] is None
 
-    put(client, p, 3)
+    p.weight_lb = Decimal("150.00")  # 300 lb: only reachable by an edit, the API refuses the add
+    db.session.commit()
     assert validate_cart_for_checkout(user)[1] == "overweight"
 
-    put(client, p, 2)
+    p.weight_lb = Decimal("100.00")
     p.stock_qty = 1
     db.session.commit()
     assert validate_cart_for_checkout(user)[1] == "insufficient_stock"

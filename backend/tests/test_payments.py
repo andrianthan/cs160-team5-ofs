@@ -94,7 +94,9 @@ def test_empty_cart_rejected_before_stripe(client, calls):
 
 def test_overweight_rejected_before_stripe(client, calls):
     sign_in(client)
-    fill_cart(client, weight="100.00", qty=3)
+    p = fill_cart(client, weight="100.00", qty=2)
+    p.weight_lb = Decimal("150.00")  # the cart API refuses an overweight add; a weight edit can still get here
+    db.session.commit()
     resp = start(client)
     assert resp.status_code == 409 and resp.get_json()["error"] == "overweight" and not calls
 

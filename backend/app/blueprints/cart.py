@@ -146,6 +146,19 @@ def update_cart_item(product_id):
     else:
         if quantity > product.stock_qty:  # BR-4
             return _error("insufficient_stock", f"Only {product.stock_qty} in stock.", 409)
+        # BR-3 at add time: refuse any increase that would take the cart over the limit, so the customer
+        # hears it from the button they pressed instead of from a disabled Checkout later. Lowering a
+        # quantity is always allowed, so a cart that is already over (e.g. a product's weight was edited)
+        # can still be fixed; checkout keeps its own overweight check for that case.
+        if quantity > (line.quantity if line else 0):
+            others = [(l.product, l.quantity) for l in cart.lines
+                      if l.product_id != product.product_id and l.product.active]
+            new_weight = calc_order_weight(others + [(product, quantity)])
+            if check_overweight(new_weight):
+                limit = Decimal(Config.TRIP_MAX_WEIGHT_LB).normalize()
+                return _error("overweight",
+                              f"That would bring your order to {new_weight.normalize():f} lb. "
+                              f"Orders can weigh at most {limit:f} lb.", 409)
         if line:
             line.quantity = quantity
         else:

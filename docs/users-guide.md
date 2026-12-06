@@ -192,7 +192,7 @@ password. New accounts are always customers; staff accounts cannot be created fr
 - The cart shows **Subtotal**, **Order Weight**, **Delivery Fee** and **Total**, updated as you change it:
   - Under 20 lb: delivery is free.
   - 20 lb or more: a $10 delivery fee is added.
-  - Over 200 lb: a robot cannot carry it, and checkout is blocked until you remove items.
+  - 200 lb is the most a robot can carry. Exactly 200 lb is fine; if adding an item would go over, the cart refuses it and tells you the weight it would have reached.
 - Your cart is saved to your account, so it is still there after you log out or switch devices.
 
 ### Checkout (`/checkout`)

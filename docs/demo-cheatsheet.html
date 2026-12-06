@@ -327,18 +327,18 @@
 <p class="note"><b>Whole Milk has stock 4</b>, below its low-stock threshold of 5 &mdash; that is what makes the Inventory page show a low-stock alert and the Reports page show a low-stock count. The rest are comfortably in stock.</p>
 
 <h2>5 &middot; Weight &amp; fee rules &mdash; the demo money shot</h2>
-<p class="note" style="margin-top:-4px">BR-1: flat $10 delivery fee at <b>&ge; 20 lb</b>. BR-3: cart over <b>200 lb</b> is blocked from checkout (exactly 200 still fits). BR-4: quantity above stock is rejected.</p>
+<p class="note" style="margin-top:-4px">BR-1: flat $10 delivery fee at <b>&ge; 20 lb</b>. BR-3: an add that would take the cart over <b>200 lb</b> is refused (exactly 200 still fits); checkout also re-checks. BR-4: quantity above stock is rejected.</p>
 <table>
   <tr><th>Cart</th><th>Weight</th><th>Fee</th><th>What you see</th></tr>
   <tr><td class="mono">3&times; Potatoes + 1&times; Apples</td><td class="mono">18.0 lb</td><td class="mono">$0.00</td><td>No delivery fee line. Below threshold.</td></tr>
   <tr><td class="mono">4&times; Potatoes</td><td class="mono">20.0 lb</td><td class="mono" style="font-weight:700">$10.00</td><td><span class="pill ok">Best demo</span> Fee appears exactly at the threshold.</td></tr>
   <tr><td class="mono">10&times; Potatoes + 30&times; Apples + 30&times; Oats</td><td class="mono">200.0 lb</td><td class="mono">$10.00</td><td>Exactly at the robot limit &mdash; still allowed, no warning.</td></tr>
-  <tr><td class="mono">17&times; Potatoes + 39&times; Apples</td><td class="mono">202.0 lb</td><td class="mono">$10.00</td><td><span class="pill no">Blocked</span> Red banner: &ldquo;Order exceeds 200 lb &mdash; remove items before checkout.&rdquo; Checkout button disabled.</td></tr>
+  <tr><td class="mono">17&times; Potatoes + 39&times; Apples</td><td class="mono">202.0 lb</td><td class="mono">$10.00</td><td><span class="pill no">409</span> The add that crosses 200 lb is refused: &ldquo;That would bring your order to 202 lb. Orders can weigh at most 200 lb.&rdquo; The cart stays at its previous weight.</td></tr>
   <tr><td class="mono">5&times; Whole Milk</td><td class="mono">&mdash;</td><td class="mono">&mdash;</td><td><span class="pill no">409</span> &ldquo;Only 4 in stock.&rdquo; Add button greys out at stock.</td></tr>
 </table>
 
 <h3 style="font-size:14px;margin:18px 0 8px;color:var(--muted)">Set up a heavy cart in one line (skips the clicking)</h3>
-<pre><span class="c"># 202 lb -&gt; checkout blocked</span>
+<pre><span class="c"># 202 lb -&gt; second call refused with 409 overweight, cart stays at 85 lb</span>
 curl -s -b cookies.txt -X PUT http://localhost:5001/api/cart/items/3 -H 'Content-Type: application/json' -d '{"quantity":17}'
 curl -s -b cookies.txt -X PUT http://localhost:5001/api/cart/items/1 -H 'Content-Type: application/json' -d '{"quantity":39}'
 

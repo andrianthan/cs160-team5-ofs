@@ -8,6 +8,7 @@ from ..models.product import Product, REQUIRED, OPTIONAL
 from ..models.cart import CartLine
 from ..models.inventory_log import InventoryLog
 from ..models.order import OrderLine
+from ..models.user import MANAGER
 from .auth import staff_required, manager_required
 
 bp = Blueprint("products", __name__, url_prefix="/api/products")
@@ -73,8 +74,14 @@ def _stock_reason(data):
     return reason, (note.strip() or None) if note else None, None
 
 
+# What an Employee may change by hand: Stock only (restocking, returns, corrections), as the project
+# brief asks for employees to update the inventory. Price, details, availability, create and delete
+# stay with Managers. stock_reason / stock_note are not product columns, so they never reach RULES.
+EMPLOYEE_FIELDS = {"stock_qty"}
+
+
 @bp.patch("/<int:product_id>")
-@manager_required
+@staff_required
 def update_product(product_id):
     # Row lock, so a sale settling at the same moment can't slip between reading Stock and logging it.
     product = db.session.get(Product, product_id, with_for_update=True, populate_existing=True)
@@ -86,6 +93,8 @@ def update_product(product_id):
     values, error = _clean(data, creating=False)
     if error:
         return jsonify(error=error), 400
+    if current_user.role != MANAGER and (other := values.keys() - EMPLOYEE_FIELDS):
+        return jsonify(error=f"Only a manager can change: {', '.join(sorted(other))}"), 403
     reason, note, error = _stock_reason(data)
     if error:
         return jsonify(error=error), 400

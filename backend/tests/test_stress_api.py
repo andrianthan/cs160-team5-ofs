@@ -38,7 +38,7 @@ ROUTES = {
     ("GET", "/api/products"): PUBLIC,
     ("POST", "/api/products"): MANAGER,
     ("GET", "/api/products/all"): STAFF,
-    ("PATCH", "/api/products/<int:product_id>"): MANAGER,
+    ("PATCH", "/api/products/<int:product_id>"): STAFF,  # employees: stock only (test_products.py)
     ("DELETE", "/api/products/<int:product_id>"): MANAGER,
     ("GET", "/api/products/<int:product_id>/inventory-log"): MANAGER,
     ("GET", "/api/reports/delivery"): MANAGER,

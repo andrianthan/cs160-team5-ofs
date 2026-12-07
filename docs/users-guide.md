@@ -226,7 +226,7 @@ Open http://localhost:8081 and log in as the employee or the manager. Customers 
 |---|---|---|
 | Preparation Queue | Prepare orders, move to Manual Review | Same, plus **Cancel Delivery** |
 | Dispatch | Dispatch trips, Next stop, robot offline/online | Same, plus **Pause/Resume deliveries**, **Add robot**, **Remove** |
-| Inventory | View products and stock | Same, plus edit, create and delete products |
+| Inventory | View products, change stock | Same, plus change prices, edit, create and delete products |
 | Reports | — | Sales, product demand, inventory and delivery performance |
 
 ### 5.1 Preparation Queue (`/queue`)
@@ -271,10 +271,14 @@ The page has three parts:
     **Resume deliveries** reopens checkout. Orders already placed are not affected.
 
 ### 5.3 Inventory (`/inventory`)
-All products, including inactive ones, with search. Employees can view only.
+All products, including inactive ones, with search.
 
-Managers can:
-- Change **price** and **stock** directly in the row (the **+** and **−** buttons change stock by one).
+Employees and managers can change **stock** directly in the row: the **+** and **−** buttons change it
+by one, or type a number. Raising stock is recorded as a restock and lowering it as a correction, under
+your name, in the inventory log. Employees see prices but cannot change anything else.
+
+Managers can also:
+- Change **price** directly in the row.
 - Open a product to **edit** its name, category, price, weight, stock and low-stock alert level, and
   to make it available or unavailable to customers. Every stock change, including each sale and
   cancellation, is recorded in the inventory log (read through the API at

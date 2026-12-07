@@ -35,7 +35,7 @@ export default function InventoryPage() {
         return matchesSearch && matchesCategory;
     });
 
-    // only managers can change products (the server enforces this too)
+    // employees can change stock; everything else about a product is managers only (the server enforces this too)
     const isManager = user?.role === "manager";
 
     // The product being edited. Looked up from the list each render, so if the server's answer
@@ -158,7 +158,7 @@ export default function InventoryPage() {
 
             {user && !isManager && (
                 <p className="mb-4 text-sm text-brand-900/60">
-                    View only. Managers can change stock and prices.
+                    You can change stock with + and − or by typing a number. Managers can change prices and edit products.
                 </p>
             )}
 
@@ -267,15 +267,9 @@ function ProductRow({ product, managerControls, saving, onSave, onOpen, onDelete
                 )}
             </div>
 
-            {!managerControls && (
-                <div className="flex items-center gap-6 text-sm">
-                    <span>{money.format(product.price)}</span>
-                    <span>{product.stock} in stock</span>
-                </div>
-            )}
-
-            {managerControls && (
-                <div className="flex items-center gap-6 text-sm">
+            {/** employees and managers both set stock; price and delete are managers only */}
+            <div className="flex items-center gap-6 text-sm">
+                {managerControls ? (
                     <label className="flex items-center gap-1">
                         $
                         <NumberField
@@ -286,36 +280,40 @@ function ProductRow({ product, managerControls, saving, onSave, onOpen, onDelete
                             onCommit={(price) => onSave(product, { price })}
                         />
                     </label>
+                ) : (
+                    <span>{money.format(product.price)}</span>
+                )}
 
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            aria-label={`Decrease stock of ${product.name}`}
-                            disabled={saving || product.stock <= 0}
-                            onClick={() => onSave(product, { stock: product.stock - 1 })}
-                            className="w-8 h-8 rounded-lg border border-brand-200 hover:bg-brand-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors duration-200"
-                        >
-                            –
-                        </button>
-                        <NumberField
-                            kind="whole"
-                            label={`Stock of ${product.name}`}
-                            value={product.stock}
-                            disabled={saving}
-                            onCommit={(stock) => onSave(product, { stock })}
-                        />
-                        <button
-                            type="button"
-                            aria-label={`Increase stock of ${product.name}`}
-                            disabled={saving}
-                            onClick={() => onSave(product, { stock: product.stock + 1 })}
-                            className="w-8 h-8 rounded-lg border border-brand-200 hover:bg-brand-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors duration-200"
-                        >
-                            +
-                        </button>
-                    </div>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        aria-label={`Decrease stock of ${product.name}`}
+                        disabled={saving || product.stock <= 0}
+                        onClick={() => onSave(product, { stock: product.stock - 1 })}
+                        className="w-8 h-8 rounded-lg border border-brand-200 hover:bg-brand-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors duration-200"
+                    >
+                        –
+                    </button>
+                    <NumberField
+                        kind="whole"
+                        label={`Stock of ${product.name}`}
+                        value={product.stock}
+                        disabled={saving}
+                        onCommit={(stock) => onSave(product, { stock })}
+                    />
+                    <button
+                        type="button"
+                        aria-label={`Increase stock of ${product.name}`}
+                        disabled={saving}
+                        onClick={() => onSave(product, { stock: product.stock + 1 })}
+                        className="w-8 h-8 rounded-lg border border-brand-200 hover:bg-brand-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors duration-200"
+                    >
+                        +
+                    </button>
+                </div>
 
-                    {/** delete product */}
+                {/** delete product */}
+                {managerControls && (
                     <button
                         type="button"
                         disabled={saving}
@@ -343,8 +341,8 @@ function ProductRow({ product, managerControls, saving, onSave, onOpen, onDelete
                         </svg>
 
                     </button>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }

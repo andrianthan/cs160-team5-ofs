@@ -80,6 +80,13 @@ def world(request, monkeypatch):
     """An app with one of everything (ids are all 1), and a signed-in client per role."""
     with stress_app(request.param) as app:
         FakeStripe(monkeypatch)
+
+        # Keep stress tests independent of the external Mapbox service.
+        app.config["MAPBOX_ACCESS_TOKEN"] = "test-token"
+        monkeypatch.setattr(
+            "app.blueprints.addresses.geocode",
+            lambda address: None,
+        )
         ids = {role: make_user(app, f"{role}@example.com", role) for role in ("customer", "employee", "manager")}
         product_id = make_product(app, stock=50)
         with app.app_context():

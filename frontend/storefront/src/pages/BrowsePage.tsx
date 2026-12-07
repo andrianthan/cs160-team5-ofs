@@ -34,11 +34,24 @@ export default function BrowsePage() {
     const navigate = useNavigate();
     const { products, loading, error } = useProducts();
     const {
+        cart,
         quantityOf,
         setQuantity,
         loading: cartLoading,
         error: cartLoadError,
     } = useCart();
+
+    const MAX_ORDER_WEIGHT = 200;
+
+    const remainingWeight = Math.max(
+        0,
+        MAX_ORDER_WEIGHT - cart.orderWeightLb
+    );
+
+    const weightPercentage = Math.min(
+        100,
+        (cart.orderWeightLb / MAX_ORDER_WEIGHT) * 100
+    );
 
     const [cartError, setCartError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -118,6 +131,57 @@ export default function BrowsePage() {
                     Browse Products
                 </h1>
             </div>
+            {user && !cartLoading && !cartLoadError && (
+                <div className="mb-4 rounded-2xl border border-brand-200 bg-white p-4">
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold">
+                            Current order weight
+                        </p>
+
+                        <p className="text-sm font-medium">
+                            {cart.orderWeightLb.toFixed(1)} / 200 lb
+                        </p>
+                    </div>
+
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-brand-100">
+                        <div
+                            className={`h-full rounded-full transition-all ${
+                                cart.orderWeightLb >= 200
+                                    ? "bg-red-500"
+                                    : cart.orderWeightLb >= 180
+                                        ? "bg-yellow-500"
+                                        : "bg-brand-600"
+                            }`}
+                            style={{ width: `${weightPercentage}%` }}
+                        />
+                    </div>
+
+                    <p className="mt-2 text-xs text-brand-900/60">
+                        {remainingWeight.toFixed(1)} lb remaining
+                    </p>
+
+                    {cart.orderWeightLb >= 180 &&
+                        cart.orderWeightLb < 200 && (
+                            <div
+                                role="status"
+                                className="mt-3 rounded-xl border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800"
+                            >
+                                Your order is approaching the 200 lb
+                                weight limit.
+                            </div>
+                        )}
+
+                    {cart.orderWeightLb >= 200 && (
+                        <div
+                            role="alert"
+                            className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                        >
+                            Maximum order weight reached. Remove items
+                            before adding more products.
+                        </div>
+                    )}
+                </div>
+            )}
 
             <div>
                 <section className="min-w-0" aria-label="Product catalog">
@@ -169,9 +233,29 @@ export default function BrowsePage() {
                         )}
 
                     {cartError && (
-                        <p role="alert" className="mb-4 text-sm text-red-600">
-                            {cartError}
-                        </p>
+                        <div
+                            role="alert"
+                            className="sticky top-16 z-20 mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 shadow-sm"
+                        >
+                            <div>
+                                <p className="font-semibold">
+                                    Unable to update cart
+                                </p>
+
+                                <p className="mt-1">
+                                    {cartError}
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                aria-label="Dismiss cart warning"
+                                onClick={() => setCartError(null)}
+                                className="font-semibold text-red-700"
+                            >
+                                ×
+                            </button>
+                        </div>
                     )}
                     {notice && (
                         <p
@@ -188,6 +272,12 @@ export default function BrowsePage() {
                                 key={p.id}
                                 product={p}
                                 quantityInCart={quantityOf(p.id)}
+                                exceedsWeightLimit={
+                                    !!user &&
+                                    !cartLoading &&
+                                    !cartLoadError &&
+                                    cart.orderWeightLb + p.weightLb > MAX_ORDER_WEIGHT + 0.000001
+                                }
                                 disabled={cartDisabled}
                                 onAdd={handleAdd}
                                 onOpen={() => openProduct(p)}
@@ -232,6 +322,7 @@ function RegisterBanner() {
 type ProductTileProps = {
     product: Product;
     quantityInCart?: number;
+    exceedsWeightLimit: boolean;
     disabled: boolean;
     onAdd: (productId: number) => Promise<void>;
     onOpen: () => void;
@@ -239,7 +330,7 @@ type ProductTileProps = {
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-function ProductTile({ product, quantityInCart = 0, disabled, onAdd, onOpen }: ProductTileProps) {
+function ProductTile({ product, quantityInCart = 0, exceedsWeightLimit, disabled, onAdd, onOpen }: ProductTileProps) {
     const outOfStock: boolean = product.stock <= 0;
 
     return (
@@ -274,6 +365,14 @@ function ProductTile({ product, quantityInCart = 0, disabled, onAdd, onOpen }: P
                     {product.weightLb} lb · {product.category}
                 </div>
             </button>
+
+            {exceedsWeightLimit &&
+                !outOfStock &&
+                quantityInCart < product.stock && (
+                    <p className="rounded-lg bg-red-50 px-2 py-1.5 text-xs font-medium text-red-700">
+                        Adding this item would exceed the 200 lb limit.
+                    </p>
+                )}
 
             <div className="flex items-center justify-between mt-1">
                 <span className="font-semibold">

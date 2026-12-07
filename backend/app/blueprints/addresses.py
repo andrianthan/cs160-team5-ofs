@@ -67,7 +67,24 @@ def validate_address():
     address = address.strip() if isinstance(address, str) else ""
 
     if not address:
-        return jsonify(error="invalid_address", message="Enter a delivery address."), 400
+        return jsonify(
+            error="invalid_address",
+            message="Enter a delivery address.",
+        ), 400
+
+    if not current_app.config.get("MAPBOX_ACCESS_TOKEN"):
+        current_app.logger.warning(
+            "Address validation unavailable: MAPBOX_ACCESS_TOKEN not set"
+        )
+        return jsonify(
+            error="ADDRESS_VALIDATION_UNAVAILABLE",
+            message=(
+                "Address validation is temporarily unavailable. "
+                "Please try again later or contact support."
+            ),
+        ), 503
+
+    geo = geocode(address)
 
     geo = geocode(address)
     if geo is None:

@@ -28,6 +28,7 @@ def test_validate_rejects_missing_address_field(client):
 
 @patch("app.blueprints.addresses.geocode")
 def test_validate_accepts_address_inside_zone(mock_geocode, client):
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = "test-token"
     mock_geocode.return_value = INSIDE
 
     resp = client.post("/api/addresses/validate", json={"address": "200 S Market St"})
@@ -41,6 +42,7 @@ def test_validate_accepts_address_inside_zone(mock_geocode, client):
 
 @patch("app.blueprints.addresses.geocode")
 def test_validate_rejects_address_outside_zone(mock_geocode, client):
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = "test-token"
     mock_geocode.return_value = OUTSIDE
 
     resp = client.post("/api/addresses/validate", json={"address": "Somewhere far away"})
@@ -51,7 +53,10 @@ def test_validate_rejects_address_outside_zone(mock_geocode, client):
 
 @patch("app.blueprints.addresses.geocode")
 def test_validate_returns_404_when_geocode_finds_nothing(mock_geocode, client):
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = "test-token"
     mock_geocode.return_value = None
+
+
 
     resp = client.post("/api/addresses/validate", json={"address": "asdkfjaslkdjf"})
 
@@ -73,3 +78,30 @@ def test_validate_returns_404_when_geocode_finds_nothing(mock_geocode, client):
 )
 def test_delivery_zone_landmarks(name, lat, lng, expected):
     assert inside_delivery_zone({"lat": lat, "lng": lng}) is expected, name
+
+@patch("app.blueprints.addresses.geocode")
+def test_validate_returns_503_when_mapbox_not_configured(mock_geocode, client):
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = ""
+
+    resp = client.post(
+        "/api/addresses/validate",
+        json={"address": "200 S Market St"}
+    )
+
+    assert resp.status_code == 503
+    assert resp.get_json()["error"] == "ADDRESS_VALIDATION_UNAVAILABLE"
+    assert "temporarily unavailable" in resp.get_json()["message"]
+
+    mock_geocode.assert_not_called()
+
+
+def test_validate_empty_address_without_mapbox(client):
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = ""
+
+    resp = client.post(
+        "/api/addresses/validate",
+        json={"address": ""}
+    )
+
+    assert resp.status_code == 400
+    assert resp.get_json()["error"] == "invalid_address"

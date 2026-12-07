@@ -139,6 +139,15 @@ def test_raising_stock_logs_a_restock_by_the_manager(client, people):
     assert entry.user_id == people["manager"].id and entry.order_id is None
 
 
+def test_employee_stock_edit_is_logged_under_the_employee(client, people):
+    p = make_product(stock=10)
+    sign_in(client, people["employee"])
+    assert patch(client, p, {"stock_qty": 12, "stock_reason": "RETURN", "stock_note": "customer return"}).status_code == 200
+    [entry] = logs(p)
+    assert (entry.reason, entry.change_qty, entry.after_qty) == ("RETURN", 2, 12)
+    assert entry.user_id == people["employee"].id
+
+
 def test_lowering_stock_logs_a_correction(client, people):
     p = make_product(stock=10)
     sign_in(client, people["manager"])

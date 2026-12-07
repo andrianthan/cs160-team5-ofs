@@ -95,13 +95,45 @@ def test_updated_at_is_set_on_create_and_refreshed_on_update(app):
 # ============ who may write ============
 
 @pytest.mark.parametrize("role, status", [(None, 401), ("customer", 403), ("employee", 403)])
-def test_only_managers_can_create_or_update(client, role, status):
-    p = add()
+def test_only_managers_can_create(client, role, status):
     if role:
         sign_in(client, role)
     assert client.post("/api/products", json=NEW).status_code == status
+    assert Product.query.count() == 0
+
+
+@pytest.mark.parametrize("role, status", [(None, 401), ("customer", 403)])
+def test_customers_cannot_update(client, role, status):
+    p = add()
+    if role:
+        sign_in(client, role)
     assert client.patch(f"/api/products/{p.product_id}", json={"stock_qty": 1}).status_code == status
-    assert Product.query.count() == 1 and Product.query.one().stock_qty == 0  # nothing changed
+    assert Product.query.one().stock_qty == 0  # nothing changed
+
+
+# Employees update stock (the brief: "the store employee and manager ... update or query the inventory").
+def test_employee_can_change_stock(client):
+    p = add(stock_qty=3)
+    sign_in(client, "employee")
+    resp = client.patch(f"/api/products/{p.product_id}", json={"stock_qty": 20, "stock_reason": "RESTOCK"})
+    assert resp.status_code == 200 and resp.get_json()["stock"] == 20
+
+
+@pytest.mark.parametrize("body", [
+    {"price": 1.0},
+    {"name": "Cheap Eggs"},
+    {"active": False},
+    {"weight_lb": 2.0},
+    {"low_stock_threshold": 1},
+    {"stock_qty": 20, "price": 1.0},  # stock alongside a manager-only field: the whole edit is refused
+])
+def test_employee_cannot_change_anything_else(client, body):
+    p = add(stock_qty=3)
+    sign_in(client, "employee")
+    resp = client.patch(f"/api/products/{p.product_id}", json=body)
+    assert resp.status_code == 403 and "Only a manager" in resp.get_json()["error"]
+    db.session.refresh(p)
+    assert (p.stock_qty, p.price, p.name, p.active) == (3, Decimal("6.49"), "Free-Range Eggs", True)
 
 
 # ============ POST /api/products ============

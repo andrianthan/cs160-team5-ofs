@@ -207,6 +207,24 @@ export default function CartPage() {
                                 : "Under 20 lb: free delivery."}
                         </p>
 
+                        {cart.orderWeightLb >= 18 &&
+                            cart.orderWeightLb < 20 &&
+                            cart.deliveryFee === 0 && (
+                                <div
+                                    className="text-sm bg-yellow-50 text-yellow-800 border border-yellow-200 rounded-xl px-3 py-2.5"
+                                    role="status"
+                                >
+                                    <p className="font-semibold">
+                                        Approaching the delivery fee threshold
+                                    </p>
+                                    <p className="mt-1">
+                                        Your order is approaching 20 lb.
+                                        Orders weighing 20 lb or more
+                                        include a $10 delivery fee.
+                                    </p>
+                                </div>
+                            )}
+
                         {cart.overweight && (
                             <div
                                 className="text-sm bg-red-50 text-red-700 border border-red-200 rounded-xl px-3 py-2.5"

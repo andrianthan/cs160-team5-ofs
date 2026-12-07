@@ -36,7 +36,13 @@ type OrderSummary = {
     status: string;
 };
 
-const POLL_INTERVAL = 10000;
+const POLL_INTERVAL = 5000;
+
+const ACTIVE_STATUSES = [
+    "placed",
+    "planned",
+    "out_for_delivery",
+];
 
 const statusLabels: Record<string, string> = {
     placed: "Order placed",
@@ -81,6 +87,26 @@ export default function TrackOrdersPage() {
             cancelled = true;
         };
     }, []);
+
+    useEffect(() => {
+        if (loading || selectedId || orders.length === 0) {
+            return;
+        }
+
+        const newestFirst = [...orders].sort(
+            (a, b) => b.id - a.id
+        );
+
+        const defaultOrder =
+            newestFirst.find((order) =>
+                ACTIVE_STATUSES.includes(order.status)
+            ) ?? newestFirst[0];
+
+        setParams(
+            { orderId: String(defaultOrder.id) },
+            { replace: true }
+        );
+    }, [loading, orders, selectedId, setParams]);
 
     useEffect(() => {
         if (!selectedId) {
@@ -180,7 +206,7 @@ export default function TrackOrdersPage() {
                             setParams(e.target.value ? { orderId: e.target.value } : {})
                         }
                     >
-                        <option value="">Choose an order</option>
+                        <option value="" disabled>Choose an order</option>
                         {orders.map((order) => (
                             <option key={order.id} value={order.id}>
                                 Order #{order.id} — {statusLabels[order.status] ?? order.status}
@@ -275,7 +301,7 @@ export default function TrackOrdersPage() {
                         )}
 
                         <p className="text-xs text-brand-900/50">
-                            Tracking refreshes every 10 seconds while this page is open.
+                            Tracking refreshes every {POLL_INTERVAL / 1000} seconds while this page is open.
                         </p>
                     </section>
                 </>

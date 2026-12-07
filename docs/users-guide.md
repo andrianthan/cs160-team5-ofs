@@ -178,13 +178,17 @@ docker compose -f docker-compose.yml -f docker-compose.localdb.yml run --rm back
 Open http://localhost:8080. Every page has the top bar with Browse, Cart, Orders and Track.
 
 ### Sign in or create an account
-**Log in** with a sample customer, or choose **Create account** and enter your full name, email and a
-password. New accounts are always customers; staff accounts cannot be created from the Storefront.
+To use a sample customer, select **Sign in** in the top bar, enter its email and password, and select
+**Sign in**. To make your own account, select **Register** in the top bar, enter your full name, email
+and a password, and select **Create account**. New accounts are always customers; staff accounts
+cannot be created from the Storefront.
 
 ### Browse and search (`/browse`)
 - Type in **Search products** to filter by name, or pick a **category**.
-- Each tile shows price, weight and stock. Low-stock items are marked; out-of-stock items cannot be added.
-- Select a product to see its details. **Add to cart** adds one; the button then shows how many are in the cart.
+- Each tile shows the price, weight and category. **Add** puts one in your cart; the button then shows
+  how many are in the cart, e.g. **In cart (2)**. Out-of-stock items are dimmed and show **Out of stock**.
+- Select a product to see its details, including how many are in stock (e.g. **30 available**). Choose a
+  quantity there and select **Add to cart** (or **Update cart** if it is already in your cart).
 - Hover over the cart icon for a quick preview of the cart.
 
 ### Cart (`/cart`)

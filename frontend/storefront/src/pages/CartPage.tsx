@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 
 import { useAuth } from "@ofs/shared/auth";
 import { useCart } from '../CartContext';
+import OrderWeightBar from '../components/OrderWeightBar';
 
 const money = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -187,10 +188,7 @@ export default function CartPage() {
                             <span>Subtotal</span>
                             <span>{money.format(cart.subtotal)}</span>
                         </div>
-                        <div className="flex justify-between text-sm">
-                            <span>Order Weight</span>
-                            <span>{cart.orderWeightLb.toFixed(1)} lb</span>
-                        </div>
+                        <OrderWeightBar weightLb={cart.orderWeightLb} />
                         <div className="flex justify-between text-sm">
                             <span>Delivery Fee</span>
                             <span>{money.format(cart.deliveryFee)}</span>

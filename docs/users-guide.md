@@ -189,7 +189,9 @@ cannot be created from the Storefront.
   how many are in the cart, e.g. **In cart (2)**. Out-of-stock items are dimmed and show **Out of stock**.
 - Select a product to see its details, including how many are in stock (e.g. **30 available**). Choose a
   quantity there and select **Add to cart** (or **Update cart** if it is already in your cart).
-- Hover over the cart icon for a quick preview of the cart.
+- Hover over **Cart** in the top bar for a quick preview of the cart, including a bar showing the order
+  weight out of 200 lb. The bar turns yellow at 180 lb and red at 200 lb. The Cart and Checkout pages show the same bar.
+- A tile shows a warning when adding one more of that product would go over 200 lb.
 
 ### Cart (`/cart`)
 - Change quantities with **+** and **−**, or remove a line.

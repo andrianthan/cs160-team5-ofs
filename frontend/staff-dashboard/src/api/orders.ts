@@ -85,6 +85,7 @@ export async function cancelOrder(id: number, reason: string) {
             status: OrderStatus;
             managerId: number;
             reason: string;
+            refunded: boolean;
         }>(
             `/api/orders/${id}/override`,
             jsonRequest("POST", {

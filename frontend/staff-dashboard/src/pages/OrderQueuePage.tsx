@@ -105,7 +105,7 @@ export default function OrderQueuePage() {
         }
 
         const confirmed = window.confirm(
-            `Are you sure you want to cancel Order #${order.id}? This action cannot be undone.`
+            `Are you sure you want to cancel Order #${order.id}? The customer is refunded in full. This action cannot be undone.`
         );
 
         if (!confirmed) return;
@@ -116,7 +116,7 @@ export default function OrderQueuePage() {
             return result.ok
                 ? {
                     ok: true,
-                    message: `Order #${order.id} cancelled successfully.`,
+                    message: `Order #${order.id} cancelled${result.data.refunded ? " and refunded" : ""}.`,
                 }
                 : {
                     ok: false,

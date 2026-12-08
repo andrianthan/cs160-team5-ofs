@@ -21,22 +21,38 @@ DELIVERY_ZONE_POLYGON = [
 ]
 
 
+class GeocodingUnavailable(Exception):
+    """Mapbox couldn't be asked (no key, bad key, or down), so the address is neither good nor bad."""
+
+
+# (body, HTTP status) for GeocodingUnavailable, shared with POST /api/payments.
+UNAVAILABLE = {
+    "error": "ADDRESS_VALIDATION_UNAVAILABLE",
+    "message": "Address validation is temporarily unavailable. Please try again later or contact support.",
+}, 503
+
+
 def geocode(address):
-    """Mapbox Geocoding. Returns {"lat", "lng", "place_name"} or None on no match."""
+    """Mapbox Geocoding. Returns {"lat", "lng", "place_name"} or None on no match.
+
+    Raises GeocodingUnavailable when Mapbox can't answer.
+    """
     token = current_app.config.get("MAPBOX_ACCESS_TOKEN")
     if not token:
         current_app.logger.warning("MAPBOX_ACCESS_TOKEN not set — geocoding disabled")
-        return None
+        raise GeocodingUnavailable
 
     url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{quote(address)}.json"
     try:
         resp = requests.get(url, params={"access_token": token, "limit": 1}, timeout=5)
+        if resp.status_code in (400, 404, 422):  # Mapbox can't read this text as an address
+            return None
         resp.raise_for_status()
-    except requests.RequestException:
+        features = resp.json().get("features") or []
+    except requests.RequestException as exc:
         current_app.logger.exception("Mapbox geocoding request failed")
-        return None
+        raise GeocodingUnavailable from exc
 
-    features = resp.json().get("features") or []
     if not features:
         return None
 
@@ -72,21 +88,10 @@ def validate_address():
             message="Enter a delivery address.",
         ), 400
 
-    if not current_app.config.get("MAPBOX_ACCESS_TOKEN"):
-        current_app.logger.warning(
-            "Address validation unavailable: MAPBOX_ACCESS_TOKEN not set"
-        )
-        return jsonify(
-            error="ADDRESS_VALIDATION_UNAVAILABLE",
-            message=(
-                "Address validation is temporarily unavailable. "
-                "Please try again later or contact support."
-            ),
-        ), 503
-
-    geo = geocode(address)
-
-    geo = geocode(address)
+    try:
+        geo = geocode(address)
+    except GeocodingUnavailable:
+        return UNAVAILABLE
     if geo is None:
         return jsonify(error="ADDRESS_NOT_FOUND", message="We couldn't find that address."), 404
 

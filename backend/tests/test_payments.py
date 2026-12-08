@@ -267,6 +267,16 @@ def test_address_not_found(client, calls, monkeypatch):
     assert start(client).status_code == 404 and not calls
 
 
+def test_address_check_unavailable(client, calls, monkeypatch):
+    def down(address):
+        raise pay.GeocodingUnavailable
+    monkeypatch.setattr(pay, "geocode", down)
+    sign_in(client)
+    fill_cart(client)
+    resp = start(client)
+    assert resp.status_code == 503 and resp.get_json()["error"] == "ADDRESS_VALIDATION_UNAVAILABLE" and not calls
+
+
 def test_address_outside_zone(client, calls, monkeypatch):
     monkeypatch.setattr(pay, "geocode", lambda address: {"lat": 37.77, "lng": -122.42, "place_name": "SF"})
     sign_in(client)

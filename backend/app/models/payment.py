@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 from ..extensions import db
 
 PENDING, SUCCEEDED, FAILED, CANCELED = "pending", "succeeded", "failed", "canceled"
-# Paid, but the Order could not be placed (stock ran out or the cart changed mid-payment).
+# Paid, but the Order could not be placed (stock ran out or the cart changed mid-payment),
+# or a Manager cancelled it.
 REFUNDED = "refunded"
 
 

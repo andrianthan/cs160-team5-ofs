@@ -87,7 +87,7 @@ robot routes). Email notifications are optional.
 | Without | What stops working | Everything else |
 |---|---|---|
 | Stripe keys | Paying at checkout ("Payments are temporarily unavailable") | Works |
-| Mapbox token | Address check at checkout ("We couldn't find that address"), address autofill. Robot routes fall back to a straight nearest-stop order | Works |
+| Mapbox token | Address check at checkout ("Address validation is temporarily unavailable"), address autofill. Robot routes fall back to a straight nearest-stop order | Works |
 | SMTP settings | Order status emails (they are recorded as skipped) | Works |
 
 ### 2.1 Where settings go
@@ -247,7 +247,8 @@ Three tabs:
 
 **Managers only — Cancel Delivery:** cancels an order after it was placed. You must enter a reason; the
 cancellation is recorded with your name and the reason, the items go back into stock, and the
-customer is notified. This cannot be undone.
+customer is refunded in full and emailed. If the refund fails, the order is not cancelled and you can try
+again. This cannot be undone.
 
 ### 5.2 Dispatch (`/dispatch`)
 How trips are formed, automatically: prepared orders whose addresses are within 0.5 km of each other
@@ -359,7 +360,7 @@ Start with the backend log: `docker compose ... logs --tail 40 backend` (with yo
 | "Payments are temporarily unavailable" | `STRIPE_SECRET_KEY` is missing in `backend/.env` ([2.2](#22-getting-the-keys-about-10-minutes-both-free)); recreate the backend |
 | Payment succeeds but no order appears | The webhook is not arriving: start with `--profile stripe`, and make sure `STRIPE_WEBHOOK_SECRET` equals the `whsec_...` in `logs stripe` |
 | The card form or address box is blank | The root `.env` keys were empty when the Storefront was built. Fill them and rebuild the Storefront |
-| "We couldn't find that address" for a real address | `MAPBOX_ACCESS_TOKEN` is missing in `backend/.env` |
+| "Address validation is temporarily unavailable" | `MAPBOX_ACCESS_TOKEN` is missing or wrong in `backend/.env`, or Mapbox can't be reached |
 | "Outside the Downtown San Jose Delivery Zone" | Expected for addresses outside downtown; use one from section 3 |
 | A robot stopped moving mid-trip | The backend restarted during the trip. Select **Next stop** on Dispatch to finish it |
 | The backend stops answering after the laptop sleeps | It reconnects within about 30 seconds. If it doesn't, the images are old: rebuild with `--build` |

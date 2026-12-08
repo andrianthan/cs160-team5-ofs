@@ -1,4 +1,5 @@
 import pytest
+import requests
 from unittest.mock import patch
 
 from app.blueprints.addresses import inside_delivery_zone
@@ -79,8 +80,9 @@ def test_validate_returns_404_when_geocode_finds_nothing(mock_geocode, client):
 def test_delivery_zone_landmarks(name, lat, lng, expected):
     assert inside_delivery_zone({"lat": lat, "lng": lng}) is expected, name
 
-@patch("app.blueprints.addresses.geocode")
-def test_validate_returns_503_when_mapbox_not_configured(mock_geocode, client):
+
+@patch("app.blueprints.addresses.requests.get")
+def test_validate_returns_503_when_mapbox_not_configured(mock_get, client):
     client.application.config["MAPBOX_ACCESS_TOKEN"] = ""
 
     resp = client.post(
@@ -92,7 +94,7 @@ def test_validate_returns_503_when_mapbox_not_configured(mock_geocode, client):
     assert resp.get_json()["error"] == "ADDRESS_VALIDATION_UNAVAILABLE"
     assert "temporarily unavailable" in resp.get_json()["message"]
 
-    mock_geocode.assert_not_called()
+    mock_get.assert_not_called()
 
 
 def test_validate_empty_address_without_mapbox(client):
@@ -105,3 +107,37 @@ def test_validate_empty_address_without_mapbox(client):
 
     assert resp.status_code == 400
     assert resp.get_json()["error"] == "invalid_address"
+
+
+def mapbox_answers(status, body=b"{}"):
+    resp = requests.Response()
+    resp.status_code, resp._content = status, body
+    return resp
+
+
+@pytest.mark.parametrize("answer", [
+    requests.ConnectionError("down"), requests.Timeout("slow"),
+    mapbox_answers(401), mapbox_answers(429), mapbox_answers(500), mapbox_answers(200, b"<html>"),
+])
+def test_validate_returns_503_when_mapbox_cannot_answer(client, answer):
+    """A real address must not be called wrong because Mapbox is down or rejected our key."""
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = "test-token"
+    with patch("app.blueprints.addresses.requests.get", side_effect=[answer]):
+        resp = client.post("/api/addresses/validate", json={"address": "200 S Market St"})
+    assert resp.status_code == 503 and resp.get_json()["error"] == "ADDRESS_VALIDATION_UNAVAILABLE"
+
+
+@pytest.mark.parametrize("answer", [mapbox_answers(422), mapbox_answers(200, b'{"features": []}')])
+def test_validate_returns_404_when_mapbox_has_no_match(client, answer):
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = "test-token"
+    with patch("app.blueprints.addresses.requests.get", side_effect=[answer]):
+        resp = client.post("/api/addresses/validate", json={"address": "asdf"})
+    assert resp.status_code == 404 and resp.get_json()["error"] == "ADDRESS_NOT_FOUND"
+
+
+def test_validate_asks_mapbox_once(client):
+    client.application.config["MAPBOX_ACCESS_TOKEN"] = "test-token"
+    found = mapbox_answers(200, b'{"features": [{"center": [-121.889, 37.333], "place_name": "150 S 1st St"}]}')
+    with patch("app.blueprints.addresses.requests.get", return_value=found) as get:
+        assert client.post("/api/addresses/validate", json={"address": "150 S 1st St"}).status_code == 200
+    assert get.call_count == 1

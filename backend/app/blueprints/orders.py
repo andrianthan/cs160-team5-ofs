@@ -234,7 +234,15 @@ def override_order(order_id):
 
     db.session.add(audit)
 
-    # Save the order update and audit record together.
+    # Step 7: Refund the customer. If that fails nothing above is saved and the order stays as it was.
+    from .payments import RefundFailed, refund_order  # payments imports this module
+    try:
+        refunded = refund_order(order)
+    except RefundFailed as exc:
+        db.session.rollback()
+        return _error("refund_failed", str(exc), 502)
+
+    # Save the order update, refund and audit record together.
     db.session.commit()
 
 
@@ -247,5 +255,6 @@ def override_order(order_id):
         previousStatus=previous_status,
         status=order.status,
         managerId=current_user.id,
-        reason=reason
+        reason=reason,
+        refunded=refunded
     ), 200

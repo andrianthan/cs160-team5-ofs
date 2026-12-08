@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "@ofs/shared/auth";
 import { useCart } from "../CartContext";
+import OrderWeightBar from "./OrderWeightBar";
 
 type CartPreviewProps = {
     busy: boolean;
@@ -161,6 +162,9 @@ export default function CartPreview({
                             <dd>{money.format(cart.subtotal)}</dd>
                         </div>
                     </dl>
+                    <div className="mt-2">
+                        <OrderWeightBar weightLb={cart.orderWeightLb} />
+                    </div>
                     <Link
                         to="/cart"
                         className="mt-4 block rounded-full bg-brand-600 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-brand-700"

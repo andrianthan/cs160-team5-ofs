@@ -51,6 +51,8 @@ export default function CartMenu() {
                     setOpen(true);
             }}
             onPointerLeave={(event) => {
+                // Lifting a finger also counts as leaving; taps outside close it instead.
+                if (event.pointerType === "touch") return;
                 // Keyboard users can keep interacting even if the pointer moves away.
                 if (!event.currentTarget.contains(document.activeElement))
                     setOpen(false);
@@ -59,7 +61,12 @@ export default function CartMenu() {
                 if (event.target.id !== "nav-cart-toggle") setOpen(true);
             }}
             onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget))
+                // No relatedTarget means focus went nowhere, e.g. the clicked + or −
+                // button was disabled while the cart saves. Keep the preview open.
+                if (
+                    event.relatedTarget &&
+                    !event.currentTarget.contains(event.relatedTarget)
+                )
                     setOpen(false);
             }}
             onKeyDown={(event) => {

@@ -218,7 +218,7 @@ Log in during the pre-flight, not live. Both are seeded:
 1. **Before** you dispatch, open a third tab in Window A: **`localhost:5173/track`**, pick the
    Order in the dropdown.
 2. Now dispatch (Beat 3, step 4).
-3. The page refreshes every 10 seconds. Say: *"This is the customer view of the same Trip."*
+3. The page refreshes every 5 seconds. Say: *"This is the customer view of the same Trip."*
 4. The stage bar advances: **placed → preparing → out for delivery → delivered**.
 5. The Robot marker moves on the map; the email arrives.
 
@@ -268,7 +268,7 @@ Never cut the Stripe payment — it is the highest-value 90 seconds in the demo.
 | Everything returns 403 | You are on port 5000 (macOS AirPlay). Move to 5001. |
 | No Robot appears on the Dispatch page | The `robots` table is missing — rerun 1.1. |
 | Map says "Robot location is not available yet" | The Order has not been dispatched yet. Dispatch it. |
-| Map never updates | The page polls every 10 s; reload the Track tab to force an immediate fetch. |
+| Map never updates | The page polls every 5 s; reload the Track tab to force an immediate fetch. |
 | Reports page is empty | `seed_orders.py` did not run. Rerun 1.1. |
 | Stripe CLI says "expired OAuth token" | `stripe login`, then `./start_stripe_listener.sh` again and restart the backend. The listener died, so payments are not arriving. |
 
@@ -342,16 +342,14 @@ most credit and the other five get the least.
 
 ## 7. Known gaps — say them before they are asked
 
-1. **No cancellation email.** `STATUS_EVENTS` has no cancel case, so a Manager cancel is
-   silent even though backlog T17 asked for a refund message.
-2. **Robots drive in straight lines**, not along the road network.
-3. **The customer map polls every 10 seconds** instead of streaming — no websockets.
-4. **The customer map is Leaflet + OpenStreetMap tiles**, not Mapbox GL JS, which is what
+1. **Robots drive in straight lines**, not along the road network.
+2. **The customer map polls every 5 seconds** instead of streaming — no websockets.
+3. **The customer map is Leaflet + OpenStreetMap tiles**, not Mapbox GL JS, which is what
    our HLD originally specified. Mapbox does the geocoding, the address autofill and the
    route optimisation.
-5. **Stripe is a PaymentIntent with the Elements form**, not a hosted Checkout page.
-6. **No Apache deployment config** in the repo yet.
-7. **T20's pause settings page** is on the staff dashboard, but the staff page itself is
+4. **Stripe is a PaymentIntent with the Elements form**, not a hosted Checkout page.
+5. **No Apache deployment config** in the repo yet.
+6. **T20's pause settings page** is on the staff dashboard, but the staff page itself is
    thin compared to the storefront.
 
 Naming these is free credibility. Being caught by one is expensive.

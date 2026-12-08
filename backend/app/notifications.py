@@ -6,6 +6,7 @@
 #   delivered         status -> Delivered           Customer
 #   delivery_failed   status -> Delivery Failed     Customer + all Staff   (BR-8)
 #   manual_review     status -> Manual Review       all Staff
+#   cancelled         Manager cancels the Order     Customer
 # Deduplication: one `notifications` row per (order, event, recipient); a sent row is never sent again.
 # Retry: up to NOTIFY_MAX_ATTEMPTS sends per recipient, NOTIFY_RETRY_DELAY_S apart, then marked failed.
 # A mail problem is logged and recorded; it never raises into checkout or a status change.
@@ -19,9 +20,10 @@ from flask import current_app
 from sqlalchemy.exc import IntegrityError
 
 from .extensions import db
-from .models import Notification, Order, User
+from .models import Notification, Order, Payment, User
 from .models.notification import FAILED, PENDING, SENT, SKIPPED
-from .models.order import DELIVERED, DELIVERY_FAILED, MANUAL_REVIEW, OUT_FOR_DELIVERY
+from .models.order import CANCELLED, DELIVERED, DELIVERY_FAILED, MANUAL_REVIEW, OUT_FOR_DELIVERY
+from .models.payment import REFUNDED
 from .models.user import STAFF_ROLES
 
 ORDER_PLACED = "order_placed"
@@ -29,6 +31,7 @@ OUT_FOR_DELIVERY_EVENT = "out_for_delivery"
 DELIVERED_EVENT = "delivered"
 DELIVERY_FAILED_EVENT = "delivery_failed"
 MANUAL_REVIEW_EVENT = "manual_review"
+CANCELLED_EVENT = "cancelled"
 
 # Order status -> event. Statuses not listed (Placed, Planned) send nothing.
 STATUS_EVENTS = {
@@ -36,9 +39,10 @@ STATUS_EVENTS = {
     DELIVERED: DELIVERED_EVENT,
     DELIVERY_FAILED: DELIVERY_FAILED_EVENT,
     MANUAL_REVIEW: MANUAL_REVIEW_EVENT,
+    CANCELLED: CANCELLED_EVENT,
 }
 STAFF_EVENTS = {DELIVERY_FAILED_EVENT, MANUAL_REVIEW_EVENT}
-CUSTOMER_EVENTS = {ORDER_PLACED, OUT_FOR_DELIVERY_EVENT, DELIVERED_EVENT, DELIVERY_FAILED_EVENT}
+CUSTOMER_EVENTS = {ORDER_PLACED, OUT_FOR_DELIVERY_EVENT, DELIVERED_EVENT, DELIVERY_FAILED_EVENT, CANCELLED_EVENT}
 
 
 def notify_status_change(order):
@@ -163,6 +167,14 @@ def _send(msg):
         server.send_message(msg)
 
 
+def _cancelled_intro(order):
+    refunded = Payment.query.filter_by(order_id=order.id, status=REFUNDED).first()
+    if refunded is None:
+        return "Your order has been cancelled."
+    return (f"Your order has been cancelled and your payment of ${refunded.amount_cents / 100:.2f} refunded. "
+            "It can take 5 to 10 business days to reach your account.")
+
+
 def _build(order, event, name, email):
     subject, intro = {
         ORDER_PLACED: (f"Basil order #{order.id} confirmed", "Thanks for your order. We're getting it ready."),
@@ -177,6 +189,7 @@ def _build(order, event, name, email):
             f"Basil order #{order.id} needs manual review",
             "This order was sent to Manual Review and needs a staff decision.",
         ),
+        CANCELLED_EVENT: (f"Basil order #{order.id} was cancelled", _cancelled_intro(order)),
     }[event]
     lines = "\n".join(f"  {l.quantity} x {l.name}" for l in order.lines)
     body = (

@@ -214,7 +214,7 @@
     <div class="row"><span class="label">SMTP</span><span class="val">a real provider &mdash; Gmail with an app password. Until now, only a local mail sink.</span></div>
     <div class="row"><span class="label">Stripe</span><span class="val">one real test-mode payment end to end, webhook signed and verified</span></div>
     <div class="row"><span class="label">Map</span><span class="val">the customer map watched while a Robot is mid-trip</span></div>
-    <div class="row"><span class="label">Gaps</span><span class="val">Robots drive in straight lines; the map polls every 10s; a cancelled Order sends no email; no Apache config yet</span></div>
+    <div class="row"><span class="label">Gaps</span><span class="val">Robots drive in straight lines; the map polls every 5s; no Apache config yet</span></div>
     <div class="row"><span class="label">Next</span><span class="val">Part IV black box testing (12/1) &rarr; Part V maintenance (12/7) &rarr; Part VII retrospective</span></div>
   </div>
 </div>
@@ -234,8 +234,7 @@
   <b>Two honest caveats if asked:</b>
   <ul>
     <li><b>Three Mapbox features are live:</b> Geocoding (address &rarr; lat/lng, then the zone check), Search JS autofill in checkout, and the Optimization API for the Trip route and per-stop ETAs. The <b>customer map itself is Leaflet with OpenStreetMap tiles</b>, not Mapbox GL &mdash; our HLD named Mapbox GL but we shipped Leaflet. Don't claim Mapbox GL.</li>
-    <li><b>Robots drive in straight lines</b> between stops rather than following the road geometry, and the customer map <b>polls every 10 seconds</b> rather than streaming.</li>
-    <li><b>A cancelled Order sends no email.</b> The event map has no cancel case, so a Manager cancel is silent even though the backlog asked for a refund message.</li>
+    <li><b>Robots drive in straight lines</b> between stops rather than following the road geometry, and the customer map <b>polls every 5 seconds</b> rather than streaming.</li>
   </ul>
 </div>
 
@@ -420,7 +419,7 @@ delivery_failed &rarr; back to placed &nbsp;&middot;&nbsp; manual_review &rarr; 
     <li><b>Reset the DB.</b> The demo database goes stale relative to the migrations &mdash; on 11/16 it was missing 8 tables and every checkout page 500'd. Run <code>cd backend &amp;&amp; rm -f demo.db &amp;&amp; python seed_demo.py --with-orders</code>, then restart the backend.</li>
     <li><b>The Stripe <i>Card</i> accordion is collapsed by default.</b> Click <b>Card</b> to expand it before typing the card number, or your keystrokes go into a hidden field and nothing happens.</li>
     <li><b>The Pay button did not respond to automated clicks</b> but works with a real mouse. If nothing happens, click once more &mdash; don't spam it, Stripe will reject the duplicate.</li>
-    <li><b>Open the customer's Track tab before you dispatch.</b> The map refreshes every 10 seconds, so opening it after the Robot has arrived shows nothing to watch.</li>
+    <li><b>Open the customer's Track tab before you dispatch.</b> The map refreshes every 5 seconds, so opening it after the Robot has arrived shows nothing to watch.</li>
     <li><b>Run the backend on port 5001, not 5000.</b> macOS AirPlay Receiver owns 5000 and answers everything with 403, which looks exactly like a dead backend.</li>
     <li><b>Start the backend with <code>FLASK_RELOAD=0</code>.</b> The Flask reloader can lose the port on restart and take the whole server down mid-demo.</li>
     <li><b>The Stripe <code>whsec</code> must match the running listener.</b> <code>cd backend &amp;&amp; ./start_stripe_listener.sh</code> starts the listener and writes the right secret into <code>backend/.env</code>; then restart the backend. The CLI's own OAuth token also expires every ~24h &mdash; if the listener dies with <code>expired OAuth token</code>, run <code>stripe login</code> and start it again, or payments stop arriving silently.</li>
@@ -430,7 +429,7 @@ delivery_failed &rarr; back to placed &nbsp;&middot;&nbsp; manual_review &rarr; 
 </div>
 
 <p class="note">
-  <b>Say out loud if asked:</b> emails are built and deduped/retried and now go out through a real Gmail account with an app password. The demo DB is local SQLite; the Postgres schema and migrations are merged on main (PR #7). The Basil rebrand is merged (PR #8). The customer map is Leaflet, not Mapbox GL. Robots drive in straight lines and the map polls every 10 seconds.
+  <b>Say out loud if asked:</b> emails are built and deduped/retried and now go out through a real Gmail account with an app password. The demo DB is local SQLite; the Postgres schema and migrations are merged on main (PR #7). The Basil rebrand is merged (PR #8). The customer map is Leaflet, not Mapbox GL. Robots drive in straight lines and the map polls every 5 seconds.
 </p>
 
 </div>

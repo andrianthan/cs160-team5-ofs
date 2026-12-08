@@ -207,8 +207,11 @@ def test_customer_cannot_track_another_order(app, client):
 
     response = client.get(f"/api/tracking/{order_id}")
 
-    assert response.status_code == 403
-    assert response.get_json()["error"] == "forbidden"
+    missing = client.get("/api/tracking/99999")
+
+    # Same answer as an order that doesn't exist, so order numbers can't be probed.
+    assert response.status_code == missing.status_code == 404
+    assert response.get_json() == missing.get_json() == {"error": "order_not_found"}
 
 
 def test_employee_tracks_customer_order(app, client):

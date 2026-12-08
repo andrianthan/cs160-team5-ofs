@@ -10,7 +10,7 @@ from ..extensions import db
 from ..models import Payment
 from ..models.payment import CANCELED, FAILED, PENDING, REFUNDED, SUCCEEDED
 from ..models.delivery_settings import deliveries_paused
-from .addresses import geocode, inside_delivery_zone
+from .addresses import UNAVAILABLE, GeocodingUnavailable, geocode, inside_delivery_zone
 from .cart import validate_cart_for_checkout
 from .orders import place_order
 
@@ -20,6 +20,7 @@ KEY_MIN, KEY_MAX = 8, 64
 REASON_MAX = 300
 CART_ERRORS = {"empty_cart": 400, "overweight": 409, "insufficient_stock": 409}
 ADDRESS_MAX = 300
+DEMO_INTENT_PREFIX = "pi_demo_"  # demo_data.py's sample payments: Stripe has never heard of them
 CART_CHANGED = "Your cart changed while you were paying, so no order was placed. You have been refunded."
 # place_order() reasons -> what the customer sees on the refunded payment.
 REFUND_REASONS = {
@@ -108,6 +109,36 @@ def settle_succeeded(payment):
     return True
 
 
+class RefundFailed(Exception):
+    """Stripe didn't refund the customer. The message is safe to show a Manager."""
+
+
+def refund_order(order):
+    """Refund a cancelled Order's payment in full. True if there was one to refund. The caller commits.
+
+    Raises RefundFailed, so an Order is never cancelled while the customer's money is kept.
+    """
+    payment = Payment.query.filter_by(order_id=order.id, status=SUCCEEDED).first()
+    if payment is None:
+        return False
+    payment.status = REFUNDED
+    payment.failure_reason = "Your order was cancelled. You have been refunded."
+    db.session.flush()  # a database problem should surface before any money moves
+
+    intent_id = payment.stripe_payment_intent_id or ""
+    if intent_id.startswith(DEMO_INTENT_PREFIX):
+        return True
+    if not current_app.config.get("STRIPE_SECRET_KEY"):
+        raise RefundFailed("The order was not cancelled: payments are not set up, so it can't be refunded.")
+    try:
+        refund_payment_intent(intent_id, f"refund-{payment.id}")
+    except stripe.error.StripeError as exc:
+        if exc.code != "charge_already_refunded":  # e.g. refunded by hand in the Stripe dashboard
+            current_app.logger.exception("Stripe Refund.create failed for order %s", order.id)
+            raise RefundFailed("The order was not cancelled: the refund failed. Please try again.") from exc
+    return True
+
+
 def _sync_with_stripe(payment):
     """Catch up a payment whose webhook hasn't arrived by asking Stripe for the intent's status."""
     if payment.status not in OPEN or not payment.stripe_payment_intent_id:
@@ -180,7 +211,10 @@ def create_payment():
     if err:
         return _error(err, f"Cart cannot be checked out: {err.replace('_', ' ')}.", CART_ERRORS[err])
 
-    geo = geocode(address)  # BR-5: same check as POST /api/addresses/validate
+    try:
+        geo = geocode(address)  # BR-5: same check as POST /api/addresses/validate
+    except GeocodingUnavailable:
+        return UNAVAILABLE
     if geo is None:
         return _error("ADDRESS_NOT_FOUND", "We couldn't find that address.", 404)
     if not inside_delivery_zone(geo):

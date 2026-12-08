@@ -19,13 +19,10 @@ def track_order(order_id):
     # Step 1: Retrieve the order.
     order = db.session.get(Order, order_id)
 
-    if order is None:
+    # Step 2: Verify ownership. Someone else's order gets the same answer as one that doesn't
+    # exist, so customers can't find out which order numbers are real.
+    if order is None or (current_user.role == CUSTOMER and order.user_id != current_user.id):
         return jsonify(error="order_not_found"), 404
-
-    # Step 2: Verify ownership.
-    if current_user.role == CUSTOMER:
-        if order.user_id != current_user.id:
-            return jsonify(error="forbidden"), 403
 
     # Step 3: Retrieve assigned trip.
     trip = order.trip
